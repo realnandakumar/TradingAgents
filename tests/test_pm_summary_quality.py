@@ -112,6 +112,26 @@ class PmSummaryQualityTests(unittest.TestCase):
         summary = extract_pm_summary(replaced)
         self.assertEqual(summary["stop"], 90.0)
 
+    def test_ensure_fence_survives_rupee_and_non_ascii(self):
+        """json.dumps \\uXXXX must not crash re.sub when replacing an existing fence."""
+        body = (
+            "## Technical Analysis\n\n"
+            "FINAL TRANSACTION PROPOSAL: **WAIT**\n\n"
+            + ensure_pm_summary_fence("", _rich())
+        )
+        replaced = ensure_pm_summary_fence(
+            body,
+            _rich(
+                key_support="₹3,630–3,650",
+                key_resistance="₹3,860–₹3,960",
+                invalidation="Close below ₹3,535",
+            ),
+        )
+        self.assertEqual(replaced.count("```json pm_summary"), 1)
+        self.assertIn("₹3,630", replaced)
+        summary = extract_pm_summary(replaced)
+        self.assertEqual(summary["key_support"], "₹3,630–3,650")
+
 
 class EnforcePmSummaryTests(unittest.TestCase):
     def test_enforce_skips_llm_when_already_actionable(self):

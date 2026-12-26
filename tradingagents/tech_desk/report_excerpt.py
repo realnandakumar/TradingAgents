@@ -121,7 +121,13 @@ def needs_reanalyze_pm_summary(summary: Optional[Dict[str, Any]]) -> bool:
 def render_pm_summary_fence(summary: Dict[str, Any]) -> str:
     """Markdown fence matching the tech MA prompt contract."""
     payload = {"pm_summary": summary}
-    return "```json pm_summary\n" + json.dumps(payload, indent=2) + "\n```"
+    # ensure_ascii=False keeps ₹ etc. as UTF-8; never feed dumps output to
+    # re.sub as a string repl (\\uXXXX is treated as a regex escape).
+    return (
+        "```json pm_summary\n"
+        + json.dumps(payload, indent=2, ensure_ascii=False)
+        + "\n```"
+    )
 
 
 def ensure_pm_summary_fence(market_text: str, summary: Dict[str, Any]) -> str:
@@ -129,7 +135,8 @@ def ensure_pm_summary_fence(market_text: str, summary: Dict[str, Any]) -> str:
     fence = render_pm_summary_fence(summary)
     text = market_text or ""
     if _PM_SUMMARY_FENCE_RE.search(text):
-        return _PM_SUMMARY_FENCE_RE.sub(fence, text, count=1)
+        # Callable repl skips regex escape processing (\\u / \\1 in fence).
+        return _PM_SUMMARY_FENCE_RE.sub(lambda _m: fence, text, count=1)
     text = text.rstrip()
     if text:
         return text + "\n\n" + fence + "\n"
